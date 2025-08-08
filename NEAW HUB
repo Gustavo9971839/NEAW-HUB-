@@ -1,0 +1,166 @@
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local screenGui = Instance.new("ScreenGui")
+local mainFrame = Instance.new("Frame")
+local titleBar = Instance.new("Frame")
+local minimizeButton = Instance.new("TextButton")
+
+local isMinimized = false
+local dragging = false
+local dragStart = nil
+local startPos = nil
+
+local espEnabled = false
+local espBoxes = {}
+
+screenGui.Name = "NEAW HUB"
+screenGui.Parent = player.PlayerGui
+screenGui.ResetOnSpawn = false
+
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 200, 0, 450)
+mainFrame.Position = UDim2.new(0.9, -210, 0.5, -225)
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainFrame.BackgroundTransparency = 0.5
+mainFrame.Parent = screenGui
+mainFrame.Draggable = true
+
+titleBar.Size = UDim2.new(0, 200, 0, 30)
+titleBar.Position = UDim2.new(0, 0, 0, 0)
+titleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+titleBar.Parent = mainFrame
+
+minimizeButton.Text = "-"
+minimizeButton.Size = UDim2.new(0, 30, 0, 30)
+minimizeButton.Position = UDim2.new(1, -30, 0, 0)
+minimizeButton.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+minimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+minimizeButton.Font = Enum.Font.GothamBold
+minimizeButton.TextSize = 20
+minimizeButton.Parent = titleBar
+
+local function minimizePanel()
+    isMinimized = not isMinimized
+    if isMinimized then
+        mainFrame.Size = UDim2.new(0, 50, 0, 50)
+    else
+        mainFrame.Size = UDim2.new(0, 200, 0, 450)
+    end
+end
+
+minimizeButton.MouseButton1Click:Connect(minimizePanel)
+
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+mainFrame.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+local function createButton(name, position, text, func)
+    local button = Instance.new("TextButton")
+    button.Name = name
+    button.Text = text
+    button.Size = UDim2.new(0, 180, 0, 40)
+    button.Position = position
+    button.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 20
+    button.MouseButton1Click:Connect(func)
+    return button
+end
+
+local jumpMax = false
+local speedMax = false
+local fly = false
+
+local function toggleJumpMax()
+    jumpMax = not jumpMax
+    humanoid.JumpHeight = jumpMax and 100 or 50
+end
+
+local function toggleSpeedMax()
+    speedMax = not speedMax
+    humanoid.WalkSpeed = speedMax and 100 or 16
+end
+
+local flySpeed = 50
+local bodyVelocity, bodyGyro
+
+local function toggleFly()
+    fly = not fly
+    if fly then
+        bodyVelocity = Instance.new("BodyVelocity")
+        bodyVelocity.MaxForce = Vector3.new(100000, 100000, 100000)
+        bodyVelocity.Velocity = Vector3.new(0, flySpeed, 0)
+        bodyVelocity.Parent = character:WaitForChild("HumanoidRootPart")
+
+        bodyGyro = Instance.new("BodyGyro")
+        bodyGyro.MaxTorque = Vector3.new(100000, 100000, 100000)
+        bodyGyro.CFrame = character.HumanoidRootPart.CFrame
+        bodyGyro.Parent = character:WaitForChild("HumanoidRootPart")
+
+    else
+        if bodyVelocity then bodyVelocity:Destroy() end
+        if bodyGyro then bodyGyro:Destroy() end
+    end
+end
+
+local function toggleESP()
+    espEnabled = not espEnabled
+
+    if espEnabled then
+        for _, plr in pairs(game.Players:GetChildren()) do
+            if plr ~= player and plr.Character and plr.Character:FindFirstChild("Head") then
+                local espBox = Instance.new("BoxHandleAdornment")
+                espBox.Adornee = plr.Character:WaitForChild("Head")
+                espBox.Size = Vector3.new(2, 2, 2)
+                espBox.Color3 = Color3.fromRGB(255, 255, 0)
+                espBox.Transparency = 0.5
+                espBox.Parent = plr.Character
+                local nameTag = Instance.new("BillboardGui")
+                nameTag.Adornee = plr.Character:WaitForChild("Head")
+                nameTag.Size = UDim2.new(0, 100, 0, 50)
+                nameTag.StudsOffset = Vector3.new(0, 2, 0)
+                nameTag.Parent = plr.Character
+                local label = Instance.new("TextLabel")
+                label.Size = UDim2.new(1, 0, 1, 0)
+                label.BackgroundTransparency = 1
+                label.Text = plr.Name
+                label.TextColor3 = Color3.fromRGB(255, 255, 255)
+                label.TextStrokeTransparency = 0.8
+                label.TextSize = 18
+                label.Parent = nameTag
+                espBoxes[plr] = { espBox, nameTag }
+            end
+        end
+    else
+        for plr, espElements in pairs(espBoxes) do
+            for _, v in pairs(espElements) do
+                v:Destroy()
+            end
+        end
+        espBoxes = {}
+    end
+end
+
+createButton("JumpMaxButton", UDim2.new(0, 10, 0, 40), "Jump Max", toggleJumpMax)
+createButton("SpeedMaxButton", UDim2.new(0, 10, 0, 90), "Speed Max", toggleSpeedMax)
+createButton("FlyButton", UDim2.new(0, 10, 0, 140), "Fly", toggleFly)
+createButton("ESPButton", UDim2.new(0, 10, 0, 190), "ESP", toggleESP)
